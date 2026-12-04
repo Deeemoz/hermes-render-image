@@ -31,3 +31,8 @@ RUN set -eu; \
     cat /opt/data/.hermes/config.yaml
 
 RUN /opt/hermes/.venv/bin/python -c "import telegram; print('final check PTB', telegram.__version__)"
+
+# 3) Telegram clears its webhook registration across boots. Run a small guard
+#    beside the gateway that re-registers the webhook whenever it is missing.
+COPY webhook_guard.py /opt/webhook_guard.py
+ENTRYPOINT ["/bin/sh", "-c", "/opt/hermes/.venv/bin/python /opt/webhook_guard.py & exec /opt/hermes/docker/entrypoint-dispatch.sh \"$@\"", "--"]
