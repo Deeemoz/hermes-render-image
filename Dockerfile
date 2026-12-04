@@ -1,7 +1,9 @@
-# Thin layer over the official Hermes Agent image. The published v0.23.6 image
-# bakes the [messaging] extra, but verify python-telegram-bot is importable in
-# the sealed runtime venv and install it with the image's own pm-staged uv if
-# it is not. The venv has no pip, so pip is never used here.
+# Thin layer over the official Hermes Agent image.
+# 1) Verify python-telegram-bot is importable in the sealed runtime venv
+#    (the published image already bakes the [messaging] extra; the venv has no
+#    pip, so if it is ever missing we install it with the image's own pm-staged uv).
+# 2) Write a model config: without it the gateway defaults to
+#    anthropic/claude-opus-4.6 and every reply dies with "Gemini returned HTTP 404".
 FROM nousresearch/hermes-agent:v0.23.6
 
 USER root
@@ -12,9 +14,20 @@ RUN set -eu; \
     else \
       echo "PTB missing, installing with pm-staged uv"; \
       UV="$(python3 -c 'from pm import installed_package; print(installed_package("uv").binary)')"; \
-      echo "uv binary: $UV"; \
       "$UV" pip install --python /opt/hermes/.venv/bin/python --no-cache "python-telegram-bot[webhooks]==22.8"; \
       /opt/hermes/.venv/bin/python -c 'import telegram; print("PTB", telegram.__version__)'; \
     fi
+
+RUN set -eu; \
+    mkdir -p /opt/data/.hermes; \
+    printf '%s\n' \
+      'model:' \
+      '  default: gemini-3.5-flash-lite' \
+      '  provider: gemini' \
+      '  base_url: https://generativelanguage.googleapis.com/v1beta' \
+      > /opt/data/.hermes/config.yaml; \
+    chown -R 10000:10000 /opt/data; \
+    chmod 0644 /opt/data/.hermes/config.yaml; \
+    cat /opt/data/.hermes/config.yaml
 
 RUN /opt/hermes/.venv/bin/python -c "import telegram; print('final check PTB', telegram.__version__)"
