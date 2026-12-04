@@ -32,6 +32,12 @@ RUN set -eu; \
 
 RUN /opt/hermes/.venv/bin/python -c "import telegram; print('final check PTB', telegram.__version__)"
 
+# 2b) HERMES_HOME is /opt/data, so the gateway reads /opt/data/config.yaml (not
+#     /opt/data/.hermes/config.yaml). Without this copy it falls back to the default model.
+RUN cp /opt/data/.hermes/config.yaml /opt/data/config.yaml && \
+    chown 10000:10000 /opt/data/config.yaml && chmod 0644 /opt/data/config.yaml && \
+    cat /opt/data/config.yaml
+
 # 3) Telegram clears its webhook registration across boots. Run a small guard
 #    beside the gateway that re-registers the webhook whenever it is missing.
 COPY webhook_guard.py /opt/webhook_guard.py
